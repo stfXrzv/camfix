@@ -1,0 +1,31 @@
+version: 2.1
+
+jobs:
+  build:
+    macos:
+      xcode: "16.4.0"
+    resource_class: m4pro.medium
+    steps:
+      - checkout
+      - run:
+          name: Install xcodegen
+          command: brew install xcodegen
+      - run:
+          name: Build unsigned app + package ipa
+          command: |
+            cd ios/camfix
+            xcodegen
+            xcodebuild -project camfix.xcodeproj -scheme camfix \
+              -configuration Release -sdk iphoneos \
+              CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+              -derivedDataPath build build
+            mkdir -p out/Payload
+            cp -R build/Build/Products/Release-iphoneos/camfix.app out/Payload/
+            cd out && zip -qr ../camfix.ipa Payload
+      - store_artifacts:
+          path: ios/camfix/camfix.ipa
+
+workflows:
+  build-ios:
+    jobs:
+      - build
