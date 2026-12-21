@@ -1,0 +1,41 @@
+name: build-ios
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'ios/camfix/**'
+      - '.github/workflows/build-ios.yml'
+
+jobs:
+  build:
+    runs-on: macos-13
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install xcodegen
+        run: brew install xcodegen
+
+      - name: Generate project
+        run: cd ios/camfix && xcodegen
+
+      - name: Build (unsigned)
+        run: |
+          cd ios/camfix
+          xcodebuild -project camfix.xcodeproj -scheme camfix \
+            -configuration Release -sdk iphoneos \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            -derivedDataPath build build
+
+      - name: Package .ipa
+        run: |
+          cd ios/camfix
+          mkdir -p out/Payload
+          cp -R build/Build/Products/Release-iphoneos/camfix.app out/Payload/
+          cd out && zip -qr ../camfix.ipa Payload
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: camfix-ipa
+          path: ios/camfix/camfix.ipa
